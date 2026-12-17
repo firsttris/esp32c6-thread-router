@@ -158,6 +158,8 @@ esphome run esp32c6-thread-router.yaml --device esp32c6-thread-router.local
 
 Works as long as your border routers route the Thread network into your LAN (IPv6). Over Thread an update takes a few minutes. After a network change you need USB once, see [Thread Network Was Recreated](#-thread-network-was-recreated--tlv-changed--networks-merged).
 
+> **⚠️ Updating to ESPHome 2026.12 or newer:** Update Home Assistant to **2026.9.0 or newer** first. ESPHome 2026.12 builds the entity keys differently, and an older Home Assistant removes and recreates every entity of the router (statistics and helpers built on them are lost). 2026.12 also builds with ESP-IDF 6.1.1 instead of 5.5. Update **one** router over Thread first, with a USB cable at hand, and check that it attaches as a router again before you update the others. Going back to 2026.11 or older later resets the antenna switch to its `antenna_default`.
+
 <details>
 <summary><b>📚 Important Notes & Troubleshooting</b></summary>
 
@@ -205,7 +207,7 @@ docker compose restart
 
 ```bash
 podman run --rm --security-opt label=disable -v "$PWD":/config \
-  --device /dev/ttyACM0 ghcr.io/esphome/esphome:2026.11.1 \
+  --device /dev/ttyACM0 ghcr.io/esphome/esphome:2026.12.1 \
   run esp32c6-thread-router.yaml --device /dev/ttyACM0
 ```
 
@@ -232,7 +234,7 @@ docker compose exec esphome esphome run /config/esp32c6-thread-router.yaml --dev
 
 **Update over the air (Thread)** - no USB needed, runs a one-off container without the USB device:
 ```bash
-docker run --rm -it --network host -v "$PWD":/config ghcr.io/esphome/esphome:2026.11.1 run esp32c6-thread-router.yaml --device esp32c6-thread-router.local
+docker run --rm -it --network host -v "$PWD":/config ghcr.io/esphome/esphome:2026.12.1 run esp32c6-thread-router.yaml --device esp32c6-thread-router.local
 ```
 
 </details>
