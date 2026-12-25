@@ -160,6 +160,8 @@ Works as long as your border routers route the Thread network into your LAN (IPv
 
 > **⚠️ Updating to ESPHome 2026.12 or newer:** Update Home Assistant to **2026.9.0 or newer** first. ESPHome 2026.12 builds the entity keys differently, and an older Home Assistant removes and recreates every entity of the router (statistics and helpers built on them are lost). 2026.12 also builds with ESP-IDF 6.1.1 instead of 5.5. Update **one** router over Thread first, with a USB cable at hand, and check that it attaches as a router again before you update the others. Going back to 2026.11 or older later resets the antenna switch to its `antenna_default`.
 
+> **🔐 `the device did not offer encryption`?** The router still runs a firmware without encrypted OTA, e.g. from an older version of this repository. Flash it once via USB. Or set `allow_plaintext_upload: true` under `encryption:` in the `ota:` section for one update over Thread and remove it afterwards. That one image, including your TLV, then travels unencrypted, so only do this on a trusted network.
+
 <details>
 <summary><b>📚 Important Notes & Troubleshooting</b></summary>
 
@@ -248,13 +250,16 @@ docker run --rm -it --network host -v "$PWD":/config ghcr.io/esphome/esphome:202
 ```bash
 docker compose up -d
 ```
-The ESPHome container starts the dashboard automatically. Open **http://localhost:6052** in your browser.
+The ESPHome container starts the dashboard ([ESPHome Device Builder](https://github.com/esphome/device-builder)) automatically. Open **http://localhost:6052** in your browser.
 
-> ⚠️ The dashboard has no password and listens on all interfaces (host networking). Only run it on a trusted network, or stop the container after flashing.
+> ⚠️ The dashboard listens on all interfaces (host networking) and has no password by default. Set one with the environment variables `ESPHOME_USERNAME` and `ESPHOME_PASSWORD` (`docker-compose.yml` passes them on, e.g. from a `.env` file), or only run it on a trusted network and stop the container after flashing.
 
-**Local Dashboard** (requires local ESPHome):
+> 🔒 Don't run the dashboard with an ESPHome older than **2026.11.3**. That release [fixed critical vulnerabilities](https://esphome.io/blog/2026/12/11/critical-security-update-in-esphome-2026-11-3/) in the Device Builder. Firmware on your devices is not affected.
+
+**Local Dashboard** (`esphome dashboard` was removed from ESPHome, the Device Builder is a separate package now):
 ```bash
-esphome dashboard .
+pip install -r requirements.txt esphome-device-builder
+esphome-device-builder --host 127.0.0.1 .
 ```
 Then open **http://localhost:6052** in your browser and use the web interface.
 
@@ -391,6 +396,30 @@ To apply a new TLV:
 
 > **💡 Why not keep `force_dataset: true` permanently?** The Thread network can change its dataset at runtime, e.g. when Home Assistant moves it to another channel. With `force_dataset: true` the router would fall back to the old dataset from the config after every reboot.
 
+### 🔑 Changing the API Key
+
+The router only accepts updates encrypted with the key it is running, so a changed `api_encryption_key` alone locks you out of OTA. For **one** router, ESPHome 2026.12 or newer changes the key over Thread in one command:
+
+```bash
+esphome rotate-key esp32c6-thread-router.yaml --device esp32c6-thread-router.local
+```
+
+It prints the new key at the end. Enter it in Home Assistant when asked.
+
+With [several routers](#multiple-thread-routers) sharing one `secrets.yaml` the command refuses, because the key is shared. Change it by hand:
+
+1. In `secrets.yaml`, copy the current key to a new entry `api_encryption_key_old` and put the new key into `api_encryption_key`
+2. In `esp32c6-thread-router.yaml`, add the old key below `encryption:` in the `ota:` section:
+   ```yaml
+   ota:
+     - platform: esphome
+       encryption:
+         old_key: !secret api_encryption_key_old
+   ```
+3. Update every router, then undo step 2 and delete the old entry
+
+> ⚠️ If the old key leaked, flash the new one via USB instead.
+
 ## FAQ
 
 ### Does it work with Matter devices?
@@ -405,7 +434,7 @@ Yes, as long as the router gets the dataset (TLV) of the network your devices ar
 
 Not with this config. It is a router inside the mesh and needs a border router (e.g. OpenThread Border Router in Home Assistant, a HomePod, Nest Hub or Echo) to reach your LAN.
 
-ESPHome itself has an experimental [border router mode](https://esphome.io/components/openthread/#openthread-border-router) for the ESP32-C5 and ESP32-C6 since 2026.11. It needs WiFi, and on the ESP32-C6 WiFi and Thread share one 2.4 GHz RF path, which [costs performance](https://github.com/espressif/esp-idf/blob/master/examples/openthread/ot_br/README.md). This router deliberately works without WiFi.
+ESPHome itself has an experimental [border router mode](https://esphome.io/components/openthread/#openthread-border-router) for the ESP32-C5 and ESP32-C6 since 2026.11. It needs a second link to your LAN: WiFi or, since 2026.12, Ethernet (`backbone: ethernet`, needs an extra Ethernet module). On the ESP32-C6 WiFi and Thread share one 2.4 GHz RF path, which [costs performance](https://github.com/espressif/esp-idf/blob/master/examples/openthread/ot_br/README.md). This router deliberately works without WiFi.
 
 ### Why is it a child and not a router?
 

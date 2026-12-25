@@ -1,6 +1,9 @@
 # ESPHome secrets
 secrets.yaml
 
+# Dashboard login for docker-compose.yml
+.env
+
 # ESPHome build artifacts
 .esphome/
 *.bin

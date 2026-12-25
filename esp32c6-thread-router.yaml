@@ -29,7 +29,7 @@ api:
 # OTA uploads are encrypted and authenticated with the API encryption key
 ota:
   - platform: esphome
-    encryption: {}
+    encryption:
 
 # Thread is IPv6-only
 network:
